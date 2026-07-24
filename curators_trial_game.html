@@ -287,11 +287,65 @@ body {
 ::-webkit-scrollbar-track { background: #0a0a0a; }
 ::-webkit-scrollbar-thumb { background: #00bcd4; border-radius: 3px; }
 
+/* 힌트 시스템 */
+#hint-panel {
+  position: absolute;
+  bottom: 20px; left: 20px;
+  z-index: 200;
+  background: rgba(0,0,0,0.85);
+  border: 1px solid #ff9800;
+  border-radius: 8px;
+  padding: 10px;
+  min-width: 220px;
+  max-width: 280px;
+  max-height: 45vh;
+  overflow-y: auto;
+}
+#hint-panel h3 {
+  color: #ff9800;
+  font-size: 13px;
+  margin-bottom: 8px;
+  text-align: center;
+}
+#hint-panel .hint-item {
+  padding: 6px 8px;
+  margin-bottom: 5px;
+  background: rgba(255,152,0,0.08);
+  border-left: 3px solid #ff9800;
+  border-radius: 4px;
+  font-size: 12px;
+  color: #ddd;
+  line-height: 1.5;
+}
+#hint-panel .hint-item .hint-num {
+  color: #ff9800;
+  font-weight: bold;
+  font-size: 11px;
+}
+.puzzle-hint-btn {
+  display: inline-block;
+  margin-top: 10px;
+  padding: 6px 12px;
+  background: rgba(255,152,0,0.15);
+  color: #ff9800;
+  border: 1px solid #ff9800;
+  border-radius: 4px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+  transition: all 0.2s;
+}
+.puzzle-hint-btn:hover { background: #ff9800; color: #000; }
+.puzzle-hint-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
 /* 반응형 */
 @media (max-width: 768px) {
   #inventory { bottom: 10px; right: 10px; min-width: 140px; padding: 6px; }
   #inventory h3 { font-size: 11px; }
   .inv-item { font-size: 10px; padding: 3px; }
+  #hint-panel { bottom: 10px; left: 10px; min-width: 160px; max-width: 200px; padding: 6px; }
+  #hint-panel h3 { font-size: 11px; }
+  #hint-panel .hint-item { font-size: 11px; padding: 4px 6px; }
   #modal-content { max-width: 90vw; padding: 12px; }
   #modal-content h2 { font-size: 14px; }
   #modal-content p, #modal-content li { font-size: 11px; }
@@ -371,6 +425,14 @@ body {
   <!-- 아이템 사용 모달 -->
   <div id="item-use-modal"></div>
 
+  <!-- 힌트 패널 -->
+  <div id="hint-panel">
+    <h3>💡 힌트</h3>
+    <div id="hint-list">
+      <div class="hint-item" style="color:#888;">현재 방의 퍼즐을 조사하면 힌트가 표시됩니다.</div>
+    </div>
+  </div>
+
   <!-- 룸 네비게이션 -->
   <div id="room-nav">
     <button onclick="game.goRoom(1)" id="nav-1">Room 1</button>
@@ -388,8 +450,6 @@ const game = {
   currentRoom: 1,
   inventory: [],
   flags: {
-    // Room 1
-    cipherBookRead: false,
     rugSequence: [],
     wallPanelActive: false,
     wallPanelSequence: [],
@@ -427,6 +487,105 @@ const game = {
     junLog4: false,
     junLog5: false,
   }
+};
+
+// ==============================
+// 힌트 데이터 및 시스템
+// ==============================
+const puzzleHints = {
+  room1: {
+    console: [
+      '터미널은 이미 재생됨. 핵심 키워드: "8013", "벽 사물함", "세 번째 서랍/책"을 기억하세요.',
+      '이 방의 두 핵심 단서는 벽 사물함과 책장의 같은 언어입니다.',
+      '동일 키워드: 8013, 세 번째, 같은 언어(Cipher)'
+    ],
+    cipherBook: [
+      '책장 두번째 줄 세번째 책. 표지 각인을 잘 보세요.',
+      'Cipher Map의 규칙: I→△, II→○, III→◇, VII→□',
+      '순서 힌트: 두려움(I) → 의심(II) → 확신(III) → 결단(VII)'
+    ],
+    rug: [
+      '러그 타일의 기호-로마번호를 Cipher Map에 맞춰 누르세요.',
+      '올바른 순서: I-△ → III-◇ → II-○ → VII-□',
+      '4개를 정확히 맞추면 벽 패널 잠금이 해제됩니다.'
+    ],
+    wallpanel: [
+      '4버튼 순서: △ → ○ → ◇ → □ (Cipher Map I~VII 연관)',
+      '벽 패널 해제 후 카메라로 이동. 유리조각으로 기판 긁기.'
+    ],
+    camera: ['카메라 렌즈 파쇄 후 기판 노출. "지문 추출" 버튼을 누르세요.'],
+    door: ['획득한 Fingerprint Card를 사용해 생체인식 스캐너를 통과하세요.']
+  },
+  room2: {
+    desk_map: ['지도 4핀 중 C는 가려져 있음. 다른 단서를 찾으세요.'],
+    bottle: ['녹색 유리병을 돌려 종이를 펴세요. 수식이 적혀 있습니다.'],
+    skull: [
+      '양초 3개 ON/OFF 패턴: ON / OFF / ON',
+      '두개골 이마 각인: A ∧ B = D (논리 곱). 좌표 계산에 사용.'
+    ],
+    chest: ['다이얼 코드 계산: A=1, B=4, C=5, D=6 → 146. 은색 열쇠도 필요.'],
+    shipdoor: ['보물상자에서 항해 나침반을 얻으면 선실 문 비밀 스위치(8013) 사용 가능.']
+  },
+  room3: {
+    jackbox: ['잭인더박스 팝업 안 숫자: 세로로 7 3 1', '광대 힌트: "일곱 난쟁이, 세 골, 하나의 아이"'],
+    train: ['분기점 경로: X-오른쪽 → Y-아래쪽 → Z-왼쪽. 동굴에서 구슬을 얻습니다.'],
+    spinning_top: ['팽이 돌리기→ 멈춘 위치 확인. 방 안에 CURIOUS COMPASS가 있으면 위치가 바뀝니다.'],
+    drum: ['북 리듬 패턴: 1 → 3 → 1 → 2 → 3 → 1. 벽 악보를 참고하세요.'],
+    glasscabinet: [
+      '3중 잠금: 코드 731 + RGB 구슬 + 팽이 위치 + 다이아몬드 열쇠',
+      '구슬 순서: 빨강→초록→파랑'
+    ]
+  },
+  room4: {
+    clock: [
+      '시계 바늘을 반시계 방향으로 거꾸로 돌리세요: 11→10→...→1→12',
+      '서랍에서 CRESCENT KEY + 시계 종이 조각(11)을 얻습니다.'
+    ],
+    mirror: [
+      'CRESCENT KEY로 거울 하단 서랍 열기 → DAMASK CLOTH 획득',
+      'DAMASK CLOTH로 거울 표면 닦으면 혈서 숫자 12 03 17이 나타납니다.'
+    ],
+    phone: [
+      '전화기가 울릴 때까지 대기하세요. 3단계 보이스를 듣고 단어를 조합.',
+      '남자: "문" / 여자: "문" / 아이: "열어라" → 코드: M M OPEN'
+    ],
+    portraits: [
+      '정답 순서: B(고양이) → A(남자) → C(여자)',
+      '힌트: "범인은 고양이가 보았다. 아버지가 먼저. 어머니가 마지막."'
+    ],
+    oakdoor: ['최종 코드 120317 + CRESCENT KEY + SILVER LOCKET 3중 잠금 해제.']
+  }
+};
+
+let hintState = {};
+function pushHint(room, puzzle, text) {
+  const key = `${room}-${puzzle}`;
+  if (!hintState[key]) hintState[key] = 0;
+  const idx = hintState[key];
+  const list = document.getElementById('hint-list');
+  const item = document.createElement('div');
+  item.className = 'hint-item';
+  item.innerHTML = `<span class="hint-num">Hint ${idx + 1}</span><br>${text}`;
+  list.appendChild(item);
+  list.scrollTop = list.scrollHeight;
+  hintState[key] = idx + 1;
+}
+function getPuzzleHint(room, puzzle) {
+  const key = `${room}-${puzzle}`;
+  const hints = (puzzleHints['room' + room] || {})[puzzle];
+  if (!hints || !hints.length) return '이 퍼즐에는 더 이상 힌트가 없습니다.';
+  if (!hintState[key]) hintState[key] = 0;
+  const idx = hintState[key];
+  if (idx >= hints.length) return '모든 힌트를 확인했습니다. 스스로 해결해 보세요.';
+  const text = hints[idx];
+  hintState[key] = idx + 1;
+  pushHint(room, puzzle, text);
+  return text;
+}
+game.showHint = function(room, puzzle) {
+  const roomNames = {1:'Room1',2:'Room2',3:'Room3',4:'Room4'};
+  const msg = getPuzzleHint(room, puzzle);
+  showSystem(`💡 ${roomNames[room]||''} / ${puzzle}: ${msg}`, 5000);
 };
 
 // ==============================
@@ -690,6 +849,7 @@ function handleRoom1(obj) {
       openModal('📚 책장', `
         <p>높은 책장. 두번째 줄 세번째 책이 눈에 띈다.</p>
         <p class="highlight">▶ 두번째 줄 세번째 책 [클릭하여 조사]</p>
+        <button class="puzzle-hint-btn" onclick="game.showHint('room1','cipherBook')">💡 힌트</button>
       `);
       setTimeout(() => {
         if (confirm('두번째 줄 세번째 책을 조사하시겠습니까?')) {
@@ -732,10 +892,11 @@ function handleRoom1(obj) {
         <p>시퀀스: <span id="rug-seq" style="color:#00ffcc;"></span></p>
         <div class="puzzle-input">
           <button onclick="game.RugTap(1)">I-△</button>
-          <button onclick="game RugTap(2)">III-◇</button>
-          <button onclick="game RugTap(3)">II-○</button>
-          <button onclick="game RugTap(4)">VII-□</button>
-          <button onclick="game RugReset()">리셋</button>
+          <button onclick="game.RugTap(2)">III-◇</button>
+          <button onclick="game.RugTap(3)">II-○</button>
+          <button onclick="game.RugTap(4)">VII-□</button>
+          <button onclick="game.RugReset()">리셋</button>
+          <button class="puzzle-hint-btn" onclick="game.showHint('room1','rug')">💡 힌트</button>
         </div>
       `);
       // 스타일 주입
@@ -755,6 +916,7 @@ function handleRoom1(obj) {
             <div></div><button class="wp-btn" data-sym="◇" style="padding:15px;font-size:20px;background:#1a237e;color:#00bcd4;border:2px solid #00bcd4;border-radius:6px;cursor:pointer;">◇</button><div></div>
           </div>
           <p id="wp-msg" style="color:#fff;text-align:center;"></p>
+          <button class="puzzle-hint-btn" onclick="game.showHint('room1','wallpanel')">💡 힌트</button>
         `);
         document.querySelectorAll('.wp-btn').forEach(btn => {
           btn.onclick = () => {
@@ -785,6 +947,7 @@ function handleRoom1(obj) {
           <p>카메라 렌즈가 깨져 있습니다. 내부 기판이 노출되어 있습니다.</p>
           <p>지문 데이터가 기판에 각인되어 있습니다.</p>
           <button onclick="game.extractFingerprint()">지문 추출</button>
+          <button class="puzzle-hint-btn" onclick="game.showHint('room1','camera')" style="margin-left:10px;">💡 힌트</button>
         `);
       } else {
         showSystem('카메라가 분해되어 있습니다. 벽 패널을 먼저 해제하세요.');
@@ -864,6 +1027,7 @@ function handleRoom2(obj) {
         <p>4개의 빨간 핀: <span class="highlight">A, B, C, D</span></p>
         <p style="font-size:12px;color:#888;">핀 A: Cove of Whisper — Lat 12°N<br>핀 B: Siren's Reef — Long 3°E<br>핀 C: coordinates obscured<br>핀 D: Dragon's Tail — bearing 06°</p>
         <button onclick="game.readMapPins()">핀 자세히 읽기</button>
+        <button class="puzzle-hint-btn" onclick="game.showHint('room2','desk_map')" style="margin-left:10px;">💡 힌트</button>
       `);
       break;
     case 'bottle':
@@ -871,6 +1035,7 @@ function handleRoom2(obj) {
         <p>녹색 유리병. 안에 말린 종이가 들어 있습니다.</p>
         <p>병을 돌려야 글씨를 읽을 수 있습니다.</p>
         <button onclick="game.rotateBottle()">병 돌리기</button>
+        <button class="puzzle-hint-btn" onclick="game.showHint('room2','bottle')" style="margin-left:10px;">💡 힌트</button>
       `);
       break;
     case 'skull':
@@ -883,6 +1048,7 @@ function handleRoom2(obj) {
           <button onclick="game.toggleCandle(2)">양초3 토글</button>
         </div>
         <p id="skull-msg" style="color:#ffcc00;"></p>
+        <button class="puzzle-hint-btn" onclick="game.showHint('room2','skull')" style="margin-left:10px;">💡 힌트</button>
       `);
       break;
     case 'chest':
@@ -895,7 +1061,8 @@ function handleRoom2(obj) {
             <button onclick="game.chestDial(6)">6</button>
           </div>
           <p id="chest-display" class="display">???</p>
-        `);
+          <button class="puzzle-hint-btn" onclick="game.showHint('room2','chest')" style="margin-left:10px;">💡 힌트</button>
+          `);
       } else if (game.flags.treasureOpened) {
         showSystem('보물상자는 이미 열려 있습니다.');
       } else {
@@ -983,6 +1150,7 @@ function handleRoom3(obj) {
         <p>빨간 상자. 금색 별 스티커. "돌려서 열어보세요"</p>
         <p>손잡이를 돌리세요.</p>
         <button onclick="game.turnJackbox()">손잡이 돌리기</button>
+        <button class="puzzle-hint-btn" onclick="game.showHint('room3','jackbox')" style="margin-left:10px;">💡 힌트</button>
         <p id="jack-result" style="color:#ffcc00;margin-top:10px;"></p>
       `);
       break;
@@ -999,12 +1167,14 @@ function handleRoom3(obj) {
           <button onclick="game.setTrain(2,'right')">Z:오른쪽</button>
         </div>
         <p id="train-result"></p>
+        <button class="puzzle-hint-btn" onclick="game.showHint('room3','train')" style="margin-left:10px;">💡 힌트</button>
       `);
       break;
     case 'spinning_top':
       openModal('🌀 팽이', `
         <p>나무 팽이. 바닥에 놓고 돌리세요.</p>
         <button onclick="game.spinTop()">팽이 돌리기</button>
+        <button class="puzzle-hint-btn" onclick="game.showHint('room3','spinning_top')" style="margin-left:10px;">💡 힌트</button>
         <p id="top-result" style="color:#ffcc00;margin-top:10px;"></p>
       `);
       break;
@@ -1018,6 +1188,7 @@ function handleRoom3(obj) {
           <button onclick="game.resetDrum()">리셋</button>
         </div>
         <p id="drum-result" style="color:#fff;"></p>
+        <button class="puzzle-hint-btn" onclick="game.showHint('room3','drum')" style="margin-left:10px;">💡 힌트</button>
       `);
       break;
     case 'glasscabinet':
@@ -1029,6 +1200,7 @@ function handleRoom3(obj) {
           <button onclick="game.tryGlassCabinet()">해제</button>
         </div>
         <p id="gc-msg"></p>
+        <button class="puzzle-hint-btn" onclick="game.showHint('room3','glasscabinet')" style="margin-left:10px;">💡 힌트</button>
       `);
       break;
     case 'stardoor':
@@ -1123,6 +1295,7 @@ function handleRoom4(obj) {
         <p>바늘이 <span class="highlight">11:11</span>에 멈춰 있습니다.</p>
         <p>각인: <span class="highlight">"시간을 거슬러라"</span></p>
         <button onclick="game.reverseClock()">시계 거꾸로 돌리기</button>
+        <button class="puzzle-hint-btn" onclick="game.showHint('room4','clock')" style="margin-left:10px;">💡 힌트</button>
       `);
       break;
     case 'mirror':
@@ -1132,6 +1305,7 @@ function handleRoom4(obj) {
           <p>획득: DAMASK CLOTH + 혈서 종이 조각</p>
           <p>거울 표면을 닦으세요.</p>
           <button onclick="game.cleanMirror()">DAMASK CLOTH로 닦기</button>
+          <button class="puzzle-hint-btn" onclick="game.showHint('room4','mirror')" style="margin-left:10px;">💡 힌트</button>
         `);
       } else {
         showSystem('거울이 흐립니다. 초승달 열쇠로 하단 서랍을 열어야 합니다.');
@@ -1141,6 +1315,7 @@ function handleRoom4(obj) {
       openModal('📞 rotary 전화기', `
         <p>수화기가 내려져 있습니다. 메모: "전화가 걸려오면 받으세요 — J"</p>
         <button onclick="game.waitPhone()">전화기 대기 (30초)</button>
+        <button class="puzzle-hint-btn" onclick="game.showHint('room4','phone')" style="margin-left:10px;">💡 힌트</button>
       `);
       break;
     case 'portraits':
@@ -1163,6 +1338,7 @@ function handleRoom4(obj) {
         </div>
         <p id="portrait-result"></p>
         <button onclick="game.checkPortraits()">순서 확인</button>
+        <button class="puzzle-hint-btn" onclick="game.showHint('room4','portraits')" style="margin-left:10px;">💡 힌트</button>
       `);
       break;
     case 'oakdoor':
@@ -1177,6 +1353,7 @@ function handleRoom4(obj) {
           <button onclick="game.tryDoor()">입력</button>
         </div>
         <p id="door-msg"></p>
+        <button class="puzzle-hint-btn" onclick="game.showHint('room4','oakdoor')" style="margin-left:10px;">💡 힌트</button>
       `);
       break;
     case 'stairs':
