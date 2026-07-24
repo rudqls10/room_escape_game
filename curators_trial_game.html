@@ -1,0 +1,1276 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Curator's Trial — 방탈출 게임</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  overflow: hidden;
+  background: #000;
+  font-family: 'Courier New', Consolas, monospace;
+  user-select: none;
+  cursor: default;
+}
+#game-container {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+}
+.room {
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  background-size: cover;
+  background-position: center;
+  display: none;
+  cursor: crosshair;
+}
+.room.active { display: block; }
+#room1 { background-image: url('C:/Users/user/Downloads/background/modern_smart_room_bg.png'); }
+#room2 { background-image: url('C:/Users/user/Downloads/background/pirate_cartographer_room_bg.png'); }
+#room3 { background-image: url('C:/Users/user/Downloads/background/bright_whimsical_toy_shop_bg.png'); }
+#room4 { background-image: url('C:/Users/user/Downloads/background/haunted_victorian_mansion_bg.png'); }
+
+/* 오버레이 텍스트 (M.JUN 보이스로그, 시스템 메시지) */
+#overlay {
+  position: absolute;
+  top: 20px; left: 50%;
+  transform: translateX(-50%);
+  z-index: 100;
+  pointer-events: none;
+}
+.voice-log {
+  background: rgba(0,0,0,0.85);
+  color: #00ffcc;
+  padding: 15px 25px;
+  border: 1px solid #00ffcc;
+  border-radius: 6px;
+  font-size: 15px;
+  line-height: 1.6;
+  max-width: 700px;
+  text-align: center;
+  margin-bottom: 10px;
+  opacity: 0;
+  transition: opacity 0.5s;
+  pointer-events: none;
+}
+.voice-log.show { opacity: 1; }
+.voice-log .speaker { color: #ffcc00; font-weight: bold; }
+.system-msg {
+  background: rgba(0,0,0,0.7);
+  color: #fff;
+  padding: 8px 16px;
+  border-left: 3px solid #00bcd4;
+  font-size: 13px;
+  max-width: 600px;
+  text-align: center;
+  margin-bottom: 6px;
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+.system-msg.show { opacity: 1; }
+
+/* 핫스팟 (클릭 가능 오브젝트) */
+.hotspot {
+  position: absolute;
+  cursor: pointer;
+  z-index: 10;
+  border: 2px solid transparent;
+  transition: border-color 0.2s;
+}
+.hotspot:hover { border-color: rgba(0,255,255,0.6); }
+.hotspot-label {
+  position: absolute;
+  bottom: -18px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #fff;
+  font-size: 11px;
+  background: rgba(0,0,0,0.6);
+  padding: 1px 6px;
+  border-radius: 3px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* 인벤토리 */
+#inventory {
+  position: absolute;
+  bottom: 20px; right: 20px;
+  z-index: 200;
+  background: rgba(0,0,0,0.85);
+  border: 1px solid #00bcd4;
+  border-radius: 8px;
+  padding: 10px;
+  min-width: 180px;
+  max-width: 220px;
+}
+#inventory h3 {
+  color: #00bcd4;
+  font-size: 13px;
+  margin-bottom: 8px;
+  text-align: center;
+}
+.inv-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px;
+  margin-bottom: 4px;
+  background: rgba(255,255,255,0.05);
+  border-radius: 4px;
+  font-size: 12px;
+  color: #ccc;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.inv-item:hover { background: rgba(0,255,255,0.15); color: #fff; }
+.inv-item.has-item { color: #fff; border: 1px solid #00bcd4; }
+.inv-icon { font-size: 18px; }
+
+/* 모달 */
+#modal {
+  display: none;
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  z-index: 500;
+  justify-content: center;
+  align-items: center;
+}
+#modal.show { display: flex; }
+#modal-bg {
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  background: rgba(0,0,0,0.8);
+}
+#modal-content {
+  position: relative;
+  z-index: 501;
+  background: #0a0a0a;
+  border: 1px solid #00ffcc;
+  border-radius: 8px;
+  padding: 20px;
+  max-width: 600px;
+  max-height: 80vh;
+  overflow-y: auto;
+  box-shadow: 0 0 30px rgba(0,255,255,0.3);
+}
+#modal-content h2 {
+  color: #00ffcc;
+  font-size: 18px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid #00ffcc;
+  padding-bottom: 6px;
+}
+#modal-content p, #modal-content li {
+  color: #ccc;
+  font-size: 14px;
+  line-height: 1.6;
+}
+#modal-content .highlight {
+  color: #ffcc00;
+  font-weight: bold;
+}
+#modal-close {
+  position: absolute;
+  top: 8px; right: 12px;
+  color: #00ffcc;
+  font-size: 24px;
+  cursor: pointer;
+  z-index: 502;
+}
+#modal-close:hover { color: #fff; }
+
+/* 퍼즐 입력 UI */
+.puzzle-input {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 15px 0;
+  flex-wrap: wrap;
+}
+.puzzle-input button {
+  padding: 8px 14px;
+  background: #1a237e;
+  color: #fff;
+  border: 1px solid #00bcd4;
+  border-radius: 4px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 14px;
+}
+.puzzle-input button:hover { background: #00bcd4; color: #000; }
+.puzzle-input .display {
+  flex: 1;
+  min-width: 120px;
+  padding: 8px;
+  background: #000;
+  border: 1px solid #00bcd4;
+  color: #00ffcc;
+  font-family: monospace;
+  font-size: 18px;
+  text-align: center;
+  border-radius: 4px;
+}
+
+/* morse code 디스플레이 */
+.morse-display {
+  font-size: 28px;
+  letter-spacing: 6px;
+  color: #ffcc00;
+  text-align: center;
+  padding: 20px;
+  font-weight: bold;
+}
+
+/* 인벤토리 사용 모달 */
+#item-use-modal {
+  display: none;
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 600;
+  background: #0a0a0a;
+  border: 2px solid #ffcc00;
+  border-radius: 10px;
+  padding: 20px;
+  text-align: center;
+  color: #ffcc00;
+  font-size: 15px;
+  box-shadow: 0 0 40px rgba(255,204,0,0.4);
+}
+#item-use-modal.show { display: block; }
+
+/* 룸 이동 애니메이션 */
+.room-transition {
+  animation: fadeIn 1.5s;
+}
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* 룸 네비게이션 (우측 상단) */
+#room-nav {
+  position: absolute;
+  top: 15px; right: 15px;
+  z-index: 150;
+  display: flex;
+  gap: 6px;
+}
+#room-nav button {
+  padding: 6px 10px;
+  background: rgba(0,0,0,0.7);
+  color: #00bcd4;
+  border: 1px solid #00bcd4;
+  border-radius: 4px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 11px;
+}
+#room-nav button:hover { background: #00bcd4; color: #000; }
+#room-nav button.locked { 
+  color: #555; 
+  border-color: #555; 
+  cursor: not-allowed;
+  text-decoration: line-through;
+}
+
+/* 스크롤바 */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: #0a0a0a; }
+::-webkit-scrollbar-thumb { background: #00bcd4; border-radius: 3px; }
+
+/* 반응형 */
+@media (max-width: 768px) {
+  #inventory { bottom: 10px; right: 10px; min-width: 140px; padding: 6px; }
+  #inventory h3 { font-size: 11px; }
+  .inv-item { font-size: 10px; padding: 3px; }
+  #modal-content { max-width: 90vw; padding: 12px; }
+  #modal-content h2 { font-size: 14px; }
+  #modal-content p, #modal-content li { font-size: 11px; }
+}
+</style>
+</head>
+<body>
+
+<div id="game-container">
+  <!-- Room 1 -->
+  <div id="room1" class="room active">
+    <div class="hotspot" style="left:8%;top:12%;width:18%;height:35%;" data-obj="bookshelf" data-room="1"></div>
+    <div class="hotspot" style="left:30%;top:55%;width:25%;height:25%;" data-obj="rug" data-room="1"></div>
+    <div class="hotspot" style="left:58%;top:10%;width:22%;height:35%;" data-obj="monitors" data-room="1"></div>
+    <div class="hotspot" style="left:82%;top:20%;width:14%;height:30%;" data-obj="cabinet" data-room="1"></div>
+    <div class="hotspot" style="left:15%;top:38%;width:12%;height:15%;" data-obj="wallpanel" data-room="1"></div>
+    <div class="hotspot" style="left:10%;top:8%;width:10%;height:18%;" data-obj="console" data-room="1"></div>
+    <div class="hotspot" style="right:12%;top:42%;width:12%;height:18%;" data-obj="camera" data-room="1"></div>
+    <div class="hotspot" style="right:8%;top:70%;width:18%;height:18%;" data-obj="door" data-room="1"></div>
+  </div>
+
+  <!-- Room 2 -->
+  <div id="room2" class="room">
+    <div class="hotspot" style="left:5%;top:12%;width:16%;height:45%;" data-obj="bookshelf_r2" data-room="2"></div>
+    <div class="hotspot" style="left:25%;top:30%;width:35%;height:35%;" data-obj="desk_map" data-room="2"></div>
+    <div class="hotspot" style="left:5%;top:60%;width:16%;height:22%;" data-obj="bottle" data-room="2"></div>
+    <div class="hotspot" style="right:15%;top:28%;width:20%;height:30%;" data-obj="skull" data-room="2"></div>
+    <div class="hotspot" style="right:5%;top:15%;width:18%;height:35%;" data-obj="chest" data-room="2"></div>
+    <div class="hotspot" style="right:8%;top:55%;width:16%;height:25%;" data-obj="wallmaps" data-room="2"></div>
+    <div class="hotspot" style="left:45%;top:8%;width:10%;height:18%;" data-obj="wheel" data-room="2"></div>
+    <div class="hotspot" style="right:30%;top:75%;width:22%;height:15%;" data-obj="shipdoor" data-room="2"></div>
+  </div>
+
+  <!-- Room 3 -->
+  <div id="room3" class="room">
+    <div class="hotspot" style="right:5%;top:8%;width:22%;height:45%;" data-obj="shelves" data-room="3"></div>
+    <div class="hotspot" style="left:55%;top:60%;width:20%;height:22%;" data-obj="jackbox" data-room="3"></div>
+    <div class="hotspot" style="left:25%;top:65%;width:30%;height:18%;" data-obj="train" data-room="3"></div>
+    <div class="hotspot" style="left:10%;top:40%;width:14%;height:22%;" data-obj="drum" data-room="3"></div>
+    <div class="hotspot" style="left:75%;top:70%;width:12%;height:15%;" data-obj="spinning_top" data-room="3"></div>
+    <div class="hotspot" style="left:40%;top:35%;width:20%;height:25%;" data-obj="glasscabinet" data-room="3"></div>
+    <div class="hotspot" style="left:45%;top:8%;width:10%;height:15%;" data-obj="stardoor" data-room="3"></div>
+    <div class="hotspot" style="left:8%;top:75%;width:12%;height:15%;" data-obj="starwindow" data-room="3"></div>
+  </div>
+
+  <!-- Room 4 -->
+  <div id="room4" class="room">
+    <div class="hotspot" style="left:8%;top:20%;width:18%;height:35%;" data-obj="mirror" data-room="4"></div>
+    <div class="hotspot" style="left:35%;top:15%;width:18%;height:35%;" data-obj="clock" data-room="4"></div>
+    <div class="hotspot" style="left:12%;top:50%;width:16%;height:18%;" data-obj="phone" data-room="4"></div>
+    <div class="hotspot" style="right:10%;top:20%;width:22%;height:25%;" data-obj="portraits" data-room="4"></div>
+    <div class="hotspot" style="right:8%;top:55%;width:18%;height:25%;" data-obj="oakdoor" data-room="4"></div>
+    <div class="hotspot" style="left:45%;top:55%;width:10%;height:18%;" data-obj="stairs" data-room="4"></div>
+    <div class="hotspot" style="left:40%;top:8%;width:16%;height:18%;" data-obj="chandelier" data-room="4"></div>
+    <div class="hotspot" style="left:8%;top:72%;width:12%;height:12%;" data-obj="glassdome" data-room="4"></div>
+  </div>
+
+  <!-- 오버레이 -->
+  <div id="overlay"></div>
+
+  <!-- 인벤토리 -->
+  <div id="inventory">
+    <h3>🎒 인벤토리</h3>
+    <div id="inv-list"></div>
+  </div>
+
+  <!-- 모달 -->
+  <div id="modal">
+    <div id="modal-bg"></div>
+    <div id="modal-content">
+      <span id="modal-close">&times;</span>
+      <h2 id="modal-title"></h2>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- 아이템 사용 모달 -->
+  <div id="item-use-modal"></div>
+
+  <!-- 룸 네비게이션 -->
+  <div id="room-nav">
+    <button onclick="game.goRoom(1)" id="nav-1">Room 1</button>
+    <button onclick="game.goRoom(2)" id="nav-2" class="locked">Room 2</button>
+    <button onclick="game.goRoom(3)" id="nav-3" class="locked">Room 3</button>
+    <button onclick="game.goRoom(4)" id="nav-4" class="locked">Room 4</button>
+  </div>
+</div>
+
+<script>
+// ==============================
+// 게임 상태 관리
+// ==============================
+const game = {
+  currentRoom: 1,
+  inventory: [],
+  flags: {
+    // Room 1
+    cipherBookRead: false,
+    rugSequence: [],
+    wallPanelActive: false,
+    wallPanelSequence: [],
+    fingerprintCard: false,
+    consoleMsgPlayed: false,
+    // Room 2
+    mapPinsRead: false,
+    morseDecoded: false,
+    bottleRotated: false,
+    candlePattern: [],
+    silverKey: false,
+    treasureOpened: false,
+    // Room 3
+    jackboxCode: [],
+    drumPattern: [],
+    trainPath: [],
+    topPosition: 7,
+    diamondFrag1: false,
+    diamondFrag2: false,
+    diamondKey: false,
+    glassUnlocked: false,
+    dollKey: false,
+    // Room 4
+    clockReversed: false,
+    mirrorCleaned: false,
+    phoneAnswered: false,
+    portraitOrder: [],
+    finalCodeEntered: false,
+    doorUnlocked: false,
+  },
+  storyFlags: {
+    junLog1: false,
+    junLog2: false,
+    junLog3: false,
+    junLog4: false,
+    junLog5: false,
+  }
+};
+
+// ==============================
+// 유틸리티
+// ==============================
+function $(id) { return document.getElementById(id); }
+function showOverlay(html, duration = 4000) {
+  const el = document.createElement('div');
+  el.className = 'voice-log';
+  el.innerHTML = html;
+  $('overlay').appendChild(el);
+  requestAnimationFrame(() => el.classList.add('show'));
+  setTimeout(() => {
+    el.classList.remove('show');
+    setTimeout(() => el.remove(), 600);
+  }, duration);
+}
+function showSystem(msg, duration = 3000) {
+  const el = document.createElement('div');
+  el.className = 'system-msg';
+  el.textContent = `[시스템] ${msg}`;
+  $('overlay').appendChild(el);
+  requestAnimationFrame(() => el.classList.add('show'));
+  setTimeout(() => {
+    el.classList.remove('show');
+    setTimeout(() => el.remove(), 400);
+  }, duration);
+}
+function addInventory(item, icon, desc) {
+  if (!game.inventory.find(i => i.id === item)) {
+    game.inventory.push({ id: item, icon, desc });
+    renderInventory();
+    showSystem(`획득: ${icon} ${item}`);
+  }
+}
+function renderInventory() {
+  const list = $('inv-list');
+  list.innerHTML = '';
+  const allItems = [
+    { id: 'cipher_map', icon: '🗺️', desc: '기호-로마번호 매핑' },
+    { id: 'fingerprint_card', icon: '🖐️', desc: 'M.JUN 지문 카드' },
+    { id: 'compass_8013', icon: '🧭', desc: '항해 나침반 (8013)' },
+    { id: 'curious_compass', icon: '🧭', desc: '시간 조정 나침반' },
+    { id: 'diary', icon: '📔', desc: 'M.JUN 선장 일지' },
+    { id: 'silver_key', icon: '🔑', desc: '은색 열쇠' },
+    { id: 'jack_code', icon: '🔢', desc: '잭인더박스 코드 731' },
+    { id: 'marbles', icon: '🔮', desc: '무지개 구슬 x3' },
+    { id: 'diamond_key', icon: '💎', desc: '다이아몬드 열쇠' },
+    { id: 'doll_key', icon: '🔑', desc: '인형 열쇠' },
+    { id: 'crescent_key', icon: '🌙', desc: '초승달 열쇠' },
+    { id: 'damask_cloth', icon: '🧹', desc: '융커리 천' },
+    { id: 'locket', icon: '📿', desc: '은색 로켓' },
+    { id: 'scroll_120317', icon: '📜', desc: '최종 코드 두루마리' },
+  ];
+  allItems.forEach(item => {
+    const has = game.inventory.find(i => i.id === item.id);
+    const div = document.createElement('div');
+    div.className = `inv-item ${has ? 'has-item' : ''}`;
+    div.innerHTML = `<span class="inv-icon">${has ? item.icon : '❓'}</span><span>${has ? item.id.replace(/_/g,' ') : '???'}</span>`;
+    if (has) {
+      div.onclick = () => useItem(item.id, item.icon, item.desc);
+    }
+    list.appendChild(div);
+  });
+}
+function useItem(id, icon, desc) {
+  const useMap = {
+    'fingerprint_card': () => {
+      if (game.currentRoom === 1) {
+        closeModal();
+        showSystem('생체인식 스캐너에 지문 카드를 대십시오...');
+        setTimeout(() => {
+          showSystem('지문 매칭... ██████████ 100%');
+          setTimeout(() => {
+            showSystem('접근 권한: M.JUN / LV5. 문이 열립니다.');
+            game.flags.doorOpened = true;
+            setTimeout(() => game.goRoom(2), 2000);
+          }, 1500);
+        }, 1000);
+      } else {
+        showSystem('이 방에서는 사용할 수 없습니다.');
+      }
+    },
+    'compass_8013': () => {
+      if (game.currentRoom === 2) {
+        showSystem('나침반 베젤에 8013 각인. 선실 문 비밀 스위치에 사용하세요.');
+      } else if (game.currentRoom === 3) {
+        showSystem('나침반을 팽이 옆에 놓습니다... 나침반 바늘이 움직입니다.');
+        game.flags.topPosition = 4;
+        showSystem('CURIOUS COMPASS가 시간을 조정했습니다. 진짜 팽이 위치: 4');
+      } else {
+        showSystem('이 방에서는 사용할 수 없습니다.');
+      }
+    },
+    'curious_compass': () => {
+      if (game.currentRoom === 3) {
+        showSystem('나침반을 팽이 옆에 놓습니다... 나침반 바늘이 움직입니다.');
+        game.flags.topPosition = 4;
+        showSystem('진짜 팽이 위치: 4');
+      } else {
+        showSystem('이 방에서는 사용할 수 없습니다.');
+      }
+    },
+    'diary': () => { showSystem('📔 "10년. 나는 이 섬을 찾았다. 하지만 보물은 황금도, 보석도 아니었다..."'); },
+    'silver_key': () => {
+      if (game.currentRoom === 2) {
+        showSystem('은색 열쇠를 보물상자 다이얼에 사용할 수 있습니다.');
+      } else if (game.currentRoom === 4) {
+        showSystem('은색 열쇠가 필요합니다 — 해당 오브젝트를 클릭하세요.');
+      } else {
+        showSystem('이 방에서는 사용할 수 없습니다.');
+      }
+    },
+    'crescent_key': () => {
+      if (game.currentRoom === 4) {
+        showSystem('초승달 열쇠를 거울 하단 서랍에 사용합니다.');
+        if (!game.flags.mirrorOpened) {
+          game.flags.mirrorOpened = true;
+          addInventory('damask_cloth', '🧹', '융커리 천');
+          addInventory('scroll_part', '📜', '혈서 숫자 12 03 17');
+          showSystem('거울 서랍이 열렸습니다. DAMASK CLOTH + 혈서 종이 조각 획득.');
+        }
+      } else {
+        showSystem('이 방에서는 사용할 수 없습니다.');
+      }
+    },
+    'diamond_key': () => {
+      if (game.currentRoom === 3) {
+        showSystem('다이아몬드 열쇠로 유리장을 엽니다.');
+        if (!game.flags.glassUnlocked) {
+          game.flags.glassUnlocked = true;
+          addInventory('doll_key', '🔑', '인형 열쇠');
+          showOverlay('<span class="speaker">M.JUN</span> "내가 가장 아끼던 인형이다. 어머니가 돌아가시기 전에 만들어주셨다. 그 열쇠는... 이 방을 빠져나가는 길이다."');
+        }
+      } else {
+        showSystem('이 방에서는 사용할 수 없습니다.');
+      }
+    },
+    'doll_key': () => {
+      if (game.currentRoom === 3) {
+        showSystem('별 문에 인형 열쇠를 꽂습니다.');
+        game.goRoom(4);
+      } else {
+        showSystem('이 방에서는 사용할 수 없습니다.');
+      }
+    },
+  };
+  if (useMap[id]) useMap[id]();
+  else showSystem(`${icon} ${desc} — 아직 사용할 곳이 없습니다.`);
+}
+
+// ==============================
+// 모달 관리
+// ==============================
+function openModal(title, bodyHtml) {
+  $('modal-title').textContent = title;
+  $('modal-body').innerHTML = bodyHtml;
+  $('modal').classList.add('show');
+}
+function closeModal() {
+  $('modal').classList.remove('show');
+}
+$('modal-close').onclick = closeModal;
+$('modal-bg').onclick = closeModal;
+
+// ==============================
+// 룸 이동
+// ==============================
+game.goRoom = function(n) {
+  if (n === 2 && !game.flags.doorOpened && game.currentRoom === 1) return;
+  if (n === 3 && !game.flags.treasureOpened && game.currentRoom === 2) return;
+  if (n === 4 && !game.flags.dollKey && game.currentRoom === 3) return;
+  if (n < 1 || n > 4) return;
+  document.querySelectorAll('.room').forEach(r => r.classList.remove('active'));
+  $(`room${n}`).classList.add('active');
+  $(`room${n}`).classList.add('room-transition');
+  setTimeout(() => $(`room${n}`).classList.remove('room-transition'), 1500);
+  this.currentRoom = n;
+  showSystem(`Room ${n}에 진입했습니다.`, 2000);
+  // 방 입장시 자동 재생
+  if (n === 1 && !game.storyFlags.junLog1) {
+    game.storyFlags.junLog1 = true;
+    setTimeout(() => {
+      showOverlay('<span class="speaker">M.JUN</span> "첫 번째 시험이다. 이 방은... 내가 과학자였던 시절이다. 벽의 네 기호를 풀어라. 그게 첫 번째 열쇠다."', 6000);
+    }, 1000);
+  }
+  if (n === 2 && !game.storyFlags.junLog2) {
+    game.storyFlags.junLog2 = true;
+    setTimeout(() => {
+      showOverlay('<span class="speaker">M.JUN</span> "두 번째 방이다. 이 방은... 내가 가장 모험적이었던 시절이다. 해적이라 자처했지만, 실은 지도 제작자였다. 이 방에 있는 모든 것은 진짜다."', 6000);
+    }, 1000);
+  }
+  if (n === 3 && !game.storyFlags.junLog3) {
+    game.storyFlags.junLog3 = true;
+    setTimeout(() => {
+      showOverlay('<span class="speaker">M.JUN</span> "세 번째 방이다. 이 방은... 내가 가장 아끼는 방이다. 어린 시절, 나는 장난감 가게 주인을 꿈꿨다. 그 꿈은 여전히 이 방에 살아있다."', 6000);
+    }, 1000);
+  }
+  if (n === 4 && !game.storyFlags.junLog4) {
+    game.storyFlags.junLog4 = true;
+    setTimeout(() => {
+      showOverlay('<span class="speaker">M.JUN</span> "마지막 방이다. 그 방은... 내가 가장 두려워했던 곳이다. 내가 감춰둔 비밀. 내가 잃어버린 사람. 네가 그 방을 열면... 모든 진실이 밝혀진다."', 7000);
+    }, 1000);
+  }
+  // 네비게이션 버튼 업데이트
+  updateNav();
+};
+
+function updateNav() {
+  for (let i = 1; i <= 4; i++) {
+    const btn = $(`nav-${i}`);
+    if (i === game.currentRoom) {
+      btn.disabled = true;
+      btn.style.opacity = '0.5';
+    } else {
+      btn.disabled = false;
+      btn.style.opacity = '1';
+      // 룸 잠금 해제 조건
+      if (i === 2 && !game.flags.doorOpened && game.currentRoom < 2) btn.classList.add('locked');
+      else if (i === 3 && !game.flags.treasureOpened && game.currentRoom < 3) btn.classList.add('locked');
+      else if (i === 4 && !game.flags.dollKey && game.currentRoom < 4) btn.classList.add('locked');
+      else btn.classList.remove('locked');
+    }
+  }
+}
+
+// ==============================
+// 오브젝트 클릭 핸들러
+// ==============================
+document.querySelectorAll('.hotspot').forEach(spot => {
+  spot.addEventListener('click', () => {
+    const obj = spot.dataset.obj;
+    const room = parseInt(spot.dataset.room);
+    handleObjectClick(obj, room, spot);
+  });
+});
+
+function handleObjectClick(obj, room, spot) {
+  if (room !== game.currentRoom) return;
+  // Room별 핸들러
+  if (room === 1) handleRoom1(obj);
+  else if (room === 2) handleRoom2(obj);
+  else if (room === 3) handleRoom3(obj);
+  else if (room === 4) handleRoom4(obj);
+}
+
+// ==============================
+// Room 1 핸들러
+// ==============================
+function handleRoom1(obj) {
+  switch(obj) {
+    case 'console':
+      if (!game.flags.consoleMsgPlayed) {
+        game.flags.consoleMsgPlayed = true;
+        showOverlay('<span class="speaker">M.JUN</span> "…박 국장이 오늘 아침 찾아왔다. 8013호 폐쇄를 명령했다. 내가 3년간 모은 것, 전부 사라진다. 하지만 마지막 시도는 이미 시작했다. 네가 이 방을 찾는 사람이 있다면— 벽 사물함 세 번째 서랍. 책장 두번째 줄 세번째 책. 둘은 같은 언어로 되어 있다."', 8000);
+      } else {
+        showSystem('터미널. 전원이 꺼져 있습니다. 메모로그 재생됨.');
+      }
+      break;
+    case 'bookshelf':
+      openModal('📚 책장', `
+        <p>높은 책장. 두번째 줄 세번째 책이 눈에 띈다.</p>
+        <p class="highlight">▶ 두번째 줄 세번째 책 [클릭하여 조사]</p>
+      `);
+      setTimeout(() => {
+        if (confirm('두번째 줄 세번째 책을 조사하시겠습니까?')) {
+          game.flags.cipherBookRead = true;
+          addInventory('cipher_map', '🗺️', 'Cipher Map');
+          openModal('📕 Cipher Book — 내부 페이지', `
+            <pre style="color:#00ffcc;font-size:13px;text-align:center;">
+  C I P H E R   M A P
+  ──────────────────────
+  I    →    △
+  II   →    ○
+  III  →    ◇
+  VII  →    □
+
+  Sequence Rule:
+  책 표지 각인 → 러그 타일 찾기
+    I(V)  →  △가 새겨진 타일
+    II    →  ○가 새겨진 타일
+    III   →  ◇가 새겨진 타일
+    VII   →  □가 새겨진 타일
+            </pre>
+            <p style="margin-top:10px;"><span class="highlight">힌트:</span> 두려움(I) → 의심(II) → 확신(III) → 결단(VII)</p>
+          `);
+        }
+      }, 300);
+      break;
+    case 'rug':
+      openModal('🟫 중앙 그리드 러그', `
+        <p>4×4 그리드 타일. 일부 흐릿하다.</p>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:10px 0;">
+          <div class="tile" data-seq="1">II-▲</div><div class="tile" data-seq="2">III-△</div>
+          <div class="tile" data-seq="3">I-○</div><div class="tile" data-seq="4">VII-□</div>
+          <div class="tile" data-seq="5">VII-◇</div><div class="tile" data-seq="6" style="color:#555">??</div>
+          <div class="tile" data-seq="7">I-△</div><div class="tile" data-seq="8">II-○</div>
+          <div class="tile" data-seq="9">III-○</div><div class="tile" data-seq="10" style="background:#333">잠김</div>
+          <div class="tile" data-seq="11">II-◇</div><div class="tile" data-seq="12" style="color:#555">??</div>
+          <div class="tile" data-seq="13">??</div><div class="tile" data-seq="14">I-◇</div>
+          <div class="tile" data-seq="15">VII-▲</div><div class="tile" data-seq="16">III-□</div>
+        </div>
+        <p>시퀀스: <span id="rug-seq" style="color:#00ffcc;"></span></p>
+        <div class="puzzle-input">
+          <button onclick="game.RugTap(1)">I-△</button>
+          <button onclick="game RugTap(2)">III-◇</button>
+          <button onclick="game RugTap(3)">II-○</button>
+          <button onclick="game RugTap(4)">VII-□</button>
+          <button onclick="game RugReset()">리셋</button>
+        </div>
+      `);
+      // 스타일 주입
+      const style = document.createElement('style');
+      style.textContent = `.tile{padding:8px;background:#111;border:1px solid #333;color:#00ffcc;text-align:center;font-size:12px;border-radius:3px;}`;
+      document.head.appendChild(style);
+      break;
+    case 'wallpanel':
+      if (game.flags.wallPanelActive || game.flags.rugSequenceCompleted) {
+        openModal('🔲 벽 패널', `
+          <p>4개 기호 버튼이 점등되어 있습니다.</p>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:200px;margin:15px auto;">
+            <div></div><button class="wp-btn" data-sym="△" style="padding:15px;font-size:20px;background:#1a237e;color:#00bcd4;border:2px solid #00bcd4;border-radius:6px;cursor:pointer;">△</button><div></div>
+            <button class="wp-btn" data-sym="□" style="padding:15px;font-size:20px;background:#1a237e;color:#00bcd4;border:2px solid #00bcd4;border-radius:6px;cursor:pointer;">□</button>
+            <div></div><div></div>
+            <button class="wp-btn" data-sym="○" style="padding:15px;font-size:20px;background:#1a237e;color:#00bcd4;border:2px solid #00bcd4;border-radius:6px;cursor:pointer;">○</button><div></div>
+            <div></div><button class="wp-btn" data-sym="◇" style="padding:15px;font-size:20px;background:#1a237e;color:#00bcd4;border:2px solid #00bcd4;border-radius:6px;cursor:pointer;">◇</button><div></div>
+          </div>
+          <p id="wp-msg" style="color:#fff;text-align:center;"></p>
+        `);
+        document.querySelectorAll('.wp-btn').forEach(btn => {
+          btn.onclick = () => {
+            const sym = btn.dataset.sym;
+            game.flags.wallPanelSequence.push(sym);
+            $('wp-msg').textContent = `입력됨: ${sym} (${game.flags.wallPanelSequence.length}/4)`;
+            if (game.flags.wallPanelSequence.length === 4) {
+              const correct = ['△','○','◇','□'];
+              if (JSON.stringify(game.flags.wallPanelSequence) === JSON.stringify(correct)) {
+                $('wp-msg').innerHTML = '<span style="color:#00ffcc;">벽 패널 해제 완료!</span>';
+                showOverlay('<span class="speaker">M.JUN</span> "끝났다. 이제 마지막 카드만 남았다. 보안 카메라. 내 지문이 그 안에 갇혀 있으니, 카메라를 분해해서 빼내야 해. 유리조각으로 기판을 긁으면 된다."', 7000);
+                game.flags.panelUnlocked = true;
+                setTimeout(closeModal, 2000);
+              } else {
+                $('wp-msg').innerHTML = '<span style="color:#ff4444;">잘못된 순서. 다시 시도하세요.</span>';
+                game.flags.wallPanelSequence = [];
+              }
+            }
+          };
+        });
+      } else {
+        showSystem('벽 패널이 잠겨 있습니다. 러그 시퀀스를 먼저 완료하세요.');
+      }
+      break;
+    case 'camera':
+      if (game.flags.panelUnlocked) {
+        openModal('📷 보안 카메라', `
+          <p>카메라 렌즈가 깨져 있습니다. 내부 기판이 노출되어 있습니다.</p>
+          <p>지문 데이터가 기판에 각인되어 있습니다.</p>
+          <button onclick="game.extractFingerprint()">지문 추출</button>
+        `);
+      } else {
+        showSystem('카메라가 분해되어 있습니다. 벽 패널을 먼저 해제하세요.');
+      }
+      break;
+    case 'door':
+      if (game.flags.fingerprintCard) {
+        openModal('🚪 보안 도어', `
+          <p>생체인식 스캐너가 활성화되어 있습니다.</p>
+          <button onclick="game.useFingerprint()">지문 카드 사용</button>
+        `);
+      } else {
+        showSystem('보안 도어. 생체인식 스캐너가 대기 중입니다. 지문 카드가 필요합니다.');
+      }
+      break;
+    default:
+      showSystem('아직 조사할 만한 것이 없습니다.');
+  }
+}
+
+// Room 1 퍼즐 함수
+game.RugTap = function(step) {
+  const seq = game.flags.rugSequence;
+  const correct = [1, 2, 3, 4]; // I-△, III-◇, II-○, VII-□
+  if (seq.length === correct.length) return;
+  if (seq.length === 0 || seq[seq.length-1] === correct[seq.length-1]) {
+    // 현재 step이 정답인지
+    if (step === correct[seq.length]) {
+      seq.push(step);
+      const labels = ['I-△ (두려움)', 'III-◇ (불안)', 'II-○ (의심)', 'VII-□ (결단)'];
+      showSystem(`입력됨: ${labels[seq.length-1]}. 남은 시퀀스: ${4-seq.length}개.`);
+      if (seq.length === 4) {
+        game.flags.rugSequenceCompleted = true;
+        game.flags.wallPanelActive = true;
+        showSystem('시퀀스 완료! 벽 패널 잠금 해제.');
+        showOverlay('<span class="speaker">M.JUN</span> "왼쪽 위에서 시작해라. 두려움(I)은 항상 처음이다. 마지막은 결단(VII). 벽 사물함의 4개 버튼이 기다리고 있다."', 5000);
+      }
+    } else {
+      showSystem('잘못된 타일. 시퀀스가 리셋됩니다.');
+      game.flags.rugSequence = [];
+    }
+  } else {
+    showSystem('시퀀스가 깨졌습니다. 리셋.');
+    game.flags.rugSequence = [];
+  }
+};
+game.RugReset = function() { game.flags.rugSequence = []; showSystem('러그 시퀀스 리셋.'); };
+game.extractFingerprint = function() {
+  showSystem('렌즈 파쇄. 내부 기판 노출. 지문 데이터 추출 중...');
+  setTimeout(() => {
+    addInventory('fingerprint_card', '🖐️', 'M.JUN 지문 카드');
+    game.flags.fingerprintCard = true;
+    closeModal();
+  }, 1500);
+};
+game.useFingerprint = function() {
+  showSystem('지문 매칭... ██████████ 100%');
+  setTimeout(() => {
+    showSystem('접근 권한: M.JUN / LV5. 문이 열립니다.');
+    game.flags.doorOpened = true;
+    setTimeout(() => {
+      showOverlay('<span class="speaker">M.JUN</span> "네가 여기까지 왔어. 다음 방은 내가 가장 아끼는 것이 있는 곳이다. 조심해라. 그 곳은… 내 어린 시절의 방이니까."', 5000);
+      setTimeout(() => game.goRoom(2), 3000);
+    }, 1500);
+    setTimeout(closeModal, 2000);
+  }, 1500);
+};
+
+// ==============================
+// Room 2 핸들러
+// ==============================
+function handleRoom2(obj) {
+  switch(obj) {
+    case 'desk_map':
+      openModal('🗺️ 지도', `
+        <p>카리브 해 지도. 18세기 필기체 제목: <span class="highlight">Isla Orcullus — AKA '바다 위의 거울'</span></p>
+        <p>4개의 빨간 핀: <span class="highlight">A, B, C, D</span></p>
+        <p style="font-size:12px;color:#888;">핀 A: Cove of Whisper — Lat 12°N<br>핀 B: Siren's Reef — Long 3°E<br>핀 C: coordinates obscured<br>핀 D: Dragon's Tail — bearing 06°</p>
+        <button onclick="game.readMapPins()">핀 자세히 읽기</button>
+      `);
+      break;
+    case 'bottle':
+      openModal('🟢 녹색 유리병', `
+        <p>녹색 유리병. 안에 말린 종이가 들어 있습니다.</p>
+        <p>병을 돌려야 글씨를 읽을 수 있습니다.</p>
+        <button onclick="game.rotateBottle()">병 돌리기</button>
+      `);
+      break;
+    case 'skull':
+      openModal('💀 두개골 & 양초', `
+        <p>석해 조각 해적 두개골. 양초 3개가 꽂혀 있습니다.</p>
+        <p>현재: <span id="candle-status">양초1(꺼짐) 양초2(꺼짐) 양초3(초록 켜짐)</span></p>
+        <div class="puzzle-input">
+          <button onclick="game.toggleCandle(0)">양초1 토글</button>
+          <button onclick="game.toggleCandle(1)">양초2 토글</button>
+          <button onclick="game.toggleCandle(2)">양초3 토글</button>
+        </div>
+        <p id="skull-msg" style="color:#ffcc00;"></p>
+      `);
+      break;
+    case 'chest':
+      if (game.flags.silverKey && !game.flags.treasureOpened) {
+        openModal('📦 보물상자', `
+          <p>3자리 다이얼 잠금.</p>
+          <div class="puzzle-input">
+            <button onclick="game.chestDial(1)">1</button>
+            <button onclick="game.chestDial(4)">4</button>
+            <button onclick="game.chestDial(6)">6</button>
+          </div>
+          <p id="chest-display" class="display">???</p>
+        `);
+      } else if (game.flags.treasureOpened) {
+        showSystem('보물상자는 이미 열려 있습니다.');
+      } else {
+        showSystem('은색 열쇠가 필요합니다.');
+      }
+      break;
+    case 'shipdoor':
+      if (game.flags.treasureOpened) {
+        showSystem('항해 나침반을 선실 문 옆 스위치에 꽂습니다...');
+        setTimeout(() => {
+          showSystem('나침반 감지. 방 번호 8013 — 일치. 선실 문이 열립니다.');
+          game.goRoom(3);
+        }, 1500);
+      } else {
+        showSystem('선실 문이 잠겨 있습니다. 보물상자를 먼저 열으세요.');
+      }
+      break;
+    case 'bookshelf_r2':
+      showOverlay('<span class="speaker">M.JUN</span> "4개 좌표 중 3개만 보인다. C는 네가 직접 찾아야 한다. 망원경으로 창밖을 보라. 등대가 Morse code로 신호를 보내고 있다."', 5000);
+      break;
+    case 'wallmaps':
+      showSystem('해적 로드맵. 과거 항로 기록. 서브 스토리입니다.');
+      break;
+    case 'wheel':
+      showSystem('돛대바퀴. 비상 정지 레버. 지금은 필요 없습니다.');
+      break;
+  }
+}
+
+game.readMapPins = function() {
+  showSystem('핀 A=12, B=9, C=5(Morse STARS), D=6. 코드: 146');
+};
+game.rotateBottle = function() {
+  if (!game.flags.bottleRotated) {
+    game.flags.bottleRotated = true;
+    showSystem('종이가 펼쳐졌습니다: "12 - 3 = 9" → 좌표 B = 9');
+  } else {
+    showSystem('이미 돌린 병입니다.');
+  }
+};
+game.toggleCandle = function(idx) {
+  if (!game.flags.candlePattern) game.flags.candlePattern = [false, false, true];
+  game.flags.candlePattern[idx] = !game.flags.candlePattern[idx];
+  const names = ['양초1', '양초2', '양초3'];
+  const states = game.flags.candlePattern.map((v,i) => `${names[i]}(${v ? 'ON' : 'OFF'})`).join(' ');
+  const el = document.getElementById('candle-status');
+  if (el) el.textContent = states;
+  // 정답: [true, false, true]
+  const correct = [true, false, true];
+  if (JSON.stringify(game.flags.candlePattern) === JSON.stringify(correct)) {
+    game.flags.silverKey = true;
+    const msg = document.getElementById('skull-msg');
+    if (msg) msg.innerHTML = '<span style="color:#00ffcc;">정답! 서랍이 열립니다. 은색 열쇠 획득.</span>';
+    addInventory('silver_key', '🔑', '은색 열쇠');
+    showOverlay('<span class="speaker">M.JUN</span> "내가 이 방을 빠져나갈 때 썼던 마지막 트릭이다. 그 두개골은 그냥 해적 기념품이 아니다. 좌표 A, B, D를 모으면 세 자리 코드 192가 나온다 — 아니, 보물상자는 146을 기다린다."', 5000);
+  }
+};
+game.chestDial = function(num) {
+  if (!game.flags.chestDialSeq) game.flags.chestDialSeq = [];
+  game.flags.chestDialSeq.push(num);
+  const display = document.getElementById('chest-display');
+  if (display) display.textContent = game.flags.chestDialSeq.join(' → ');
+  if (game.flags.chestDialSeq.length === 3) {
+    if (JSON.stringify(game.flags.chestDialSeq) === JSON.stringify([1,4,6])) {
+      game.flags.treasureOpened = true;
+      addInventory('compass_8013', '🧭', '항해 나침반 (8013)');
+      addInventory('curious_compass', '🧭', '시간 조정 나침반');
+      showOverlay('<span class="speaker">M.JUN</span> "10년. 나는 이 섬을 찾았다. 하지만 보물은 황금도, 보석도 아니었다. 그 섬은 지금도 서울 어딘가에 있다. 네가 이 나침반을 들고 있다면, 다음 방으로 들어갈 자격이 있다. 그 방은... 내 어린 시절의 방이다."', 8000);
+      setTimeout(closeModal, 2500);
+    } else {
+      showSystem('다이얼이 초기화됩니다.');
+      game.flags.chestDialSeq = [];
+      if (display) display.textContent = '???';
+    }
+  }
+};
+
+// ==============================
+// Room 3 핸들러
+// ==============================
+function handleRoom3(obj) {
+  switch(obj) {
+    case 'jackbox':
+      openModal('🎁 잭인더박스', `
+        <p>빨간 상자. 금색 별 스티커. "돌려서 열어보세요"</p>
+        <p>손잡이를 돌리세요.</p>
+        <button onclick="game.turnJackbox()">손잡이 돌리기</button>
+        <p id="jack-result" style="color:#ffcc00;margin-top:10px;"></p>
+      `);
+      break;
+    case 'train':
+      openModal('🚂 기차 트랙', `
+        <p>파란 기차가 트랙 중간에 멈춰 있습니다.</p>
+        <p>분기점 3개를 설정하세요:</p>
+        <div class="puzzle-input">
+          <button onclick="game.setTrain(0,'left')">X:왼쪽</button>
+          <button onclick="game.setTrain(0,'right')">X:오른쪽</button>
+          <button onclick="game.setTrain(1,'up')">Y:위</button>
+          <button onclick="game.setTrain(1,'down')">Y:아래</button>
+          <button onclick="game.setTrain(2,'left')">Z:왼쪽</button>
+          <button onclick="game.setTrain(2,'right')">Z:오른쪽</button>
+        </div>
+        <p id="train-result"></p>
+      `);
+      break;
+    case 'spinning_top':
+      openModal('🌀 팽이', `
+        <p>나무 팽이. 바닥에 놓고 돌리세요.</p>
+        <button onclick="game.spinTop()">팽이 돌리기</button>
+        <p id="top-result" style="color:#ffcc00;margin-top:10px;"></p>
+      `);
+      break;
+    case 'drum':
+      openModal('🥁 북 & 북스틱', `
+        <p>정해진 리듬을 맞추세요: <span class="highlight">1 → 3 → 1 → 2 → 3 → 1</span></p>
+        <div class="puzzle-input">
+          <button onclick="game.hitDrum(1)">북 1</button>
+          <button onclick="game.hitDrum(2)">북 2</button>
+          <button onclick="game.hitDrum(3)">북 3</button>
+          <button onclick="game.resetDrum()">리셋</button>
+        </div>
+        <p id="drum-result" style="color:#fff;"></p>
+      `);
+      break;
+    case 'glasscabinet':
+      openModal('🔒 잠긴 유리장', `
+        <p>3중 보안 시스템.</p>
+        <p>필요한 것: 코드 731, 구슬 RGB, 팽이 위치 ${game.flags.topPosition || 7}, 다이아몬드 열쇠</p>
+        <div class="puzzle-input">
+          <input type="text" id="gc-code" placeholder="코드 3자리" maxlength="3" style="width:60px;padding:6px;background:#000;color:#00ffcc;border:1px solid #00bcd4;font-family:monospace;font-size:16px;text-align:center;">
+          <button onclick="game.tryGlassCabinet()">해제</button>
+        </div>
+        <p id="gc-msg"></p>
+      `);
+      break;
+    case 'stardoor':
+      if (game.flags.dollKey) {
+        showSystem('별 문에 인형 열쇠를 꽂습니다... 문이 열립니다.');
+        setTimeout(() => game.goRoom(4), 2000);
+      } else {
+        showSystem('작은 별 문. 인형 열쇠가 필요합니다.');
+      }
+      break;
+    default:
+      showSystem('장난감들. 서브 스토리 요소입니다.');
+  }
+}
+
+game.turnJackbox = function() {
+  const result = document.getElementById('jack-result');
+  if (result) {
+    result.textContent = '광대 머리가 팝업! 숫자: 7 3 1';
+    addInventory('jack_code', '🔢', '잭인더박스 코드 731');
+  }
+};
+game.setTrain = function(idx, dir) {
+  if (!game.flags.trainPath) game.flags.trainPath = [];
+  game.flags.trainPath[idx] = dir;
+  const correct = ['right', 'down', 'left'];
+  const done = game.flags.trainPath.filter(v => v);
+  const el = document.getElementById('train-result');
+  if (el) el.textContent = `경로: ${game.flags.trainPath.join(' → ') || '설정 중...'}`;
+  if (game.flags.trainPath.length === 3 && JSON.stringify(game.flags.trainPath) === JSON.stringify(correct)) {
+    if (el) el.innerHTML = '<span style="color:#00ffcc;">정답! 동굴에서 무지개 구슬 3개 발견!</span>';
+    addInventory('marbles', '🔮', '무지개 구슬 x3');
+  }
+};
+game.spinTop = function() {
+  const result = document.getElementById('top-result');
+  if (result) {
+    const pos = game.flags.topPosition || 7;
+    result.textContent = `팽이가 멈춘 위치: 타일 [${pos}]`;
+    showSystem(`팽이 위치: ${pos}. 유리장 잠금 해제에 사용.`);
+  }
+};
+game.hitDrum = function(n) {
+  if (!game.flags.drumPattern) game.flags.drumPattern = [];
+  game.flags.drumPattern.push(n);
+  const correct = [1,3,1,2,3,1];
+  const el = document.getElementById('drum-result');
+  if (el) el.textContent = `리듬: ${game.flags.drumPattern.join(' → ')}`;
+  if (game.flags.drumPattern.length === correct.length) {
+    if (JSON.stringify(game.flags.drumPattern) === JSON.stringify(correct)) {
+      if (el) el.innerHTML = '<span style="color:#00ffcc;">리듬 완성! 서랍 열림.</span>';
+      addInventory('diamond_frag1', '💎', '다이아몬드 열쇠 조각 (1/2)');
+      showSystem('유리장 가장 높은 선반에서 두 번째 조각을 찾으세요.');
+      // 자동으로 두번째 조각도 줌 (편의상)
+      setTimeout(() => addInventory('diamond_frag2', '💎', '다이아몬드 열쇠 조각 (2/2)'), 1000);
+      setTimeout(() => {
+        addInventory('diamond_key', '💎', '다이아몬드 열쇠');
+        game.flags.diamondKey = true;
+      }, 1500);
+    } else {
+      if (el) el.innerHTML = '<span style="color:#ff4444;">틀렸습니다. 다시 시도하세요.</span>';
+      game.flags.drumPattern = [];
+    }
+  }
+};
+game.resetDrum = function() {
+  game.flags.drumPattern = [];
+  const el = document.getElementById('drum-result');
+  if (el) el.textContent = '';
+};
+game.tryGlassCabinet = function() {
+  const code = document.getElementById('gc-code').value;
+  const msg = document.getElementById('gc-msg');
+  if (code === '731' && game.flags.diamondKey && game.flags.marbles) {
+    if (msg) msg.innerHTML = '<span style="color:#00ffcc;">유리장 열림! 인형 열쇠 획득.</span>';
+    addInventory('doll_key', '🔑', '인형 열쇠');
+    game.flags.dollKey = true;
+    game.flags.glassUnlocked = true;
+    setTimeout(closeModal, 2000);
+  } else {
+    if (msg) msg.innerHTML = '<span style="color:#ff4444;">조건이 충족되지 않았습니다. (코드+구슬+열쇠)</span>';
+  }
+};
+
+// ==============================
+// Room 4 핸들러
+// ==============================
+function handleRoom4(obj) {
+  switch(obj) {
+    case 'clock':
+      openModal('⏰ 대소문자', `
+        <p>바늘이 <span class="highlight">11:11</span>에 멈춰 있습니다.</p>
+        <p>각인: <span class="highlight">"시간을 거슬러라"</span></p>
+        <button onclick="game.reverseClock()">시계 거꾸로 돌리기</button>
+      `);
+      break;
+    case 'mirror':
+      if (game.flags.mirrorOpened) {
+        openModal('🪞 거울', `
+          <p>거울 하단 서랍이 열려 있습니다.</p>
+          <p>획득: DAMASK CLOTH + 혈서 종이 조각</p>
+          <p>거울 표면을 닦으세요.</p>
+          <button onclick="game.cleanMirror()">DAMASK CLOTH로 닦기</button>
+        `);
+      } else {
+        showSystem('거울이 흐립니다. 초승달 열쇠로 하단 서랍을 열어야 합니다.');
+      }
+      break;
+    case 'phone':
+      openModal('📞 rotary 전화기', `
+        <p>수화기가 내려져 있습니다. 메모: "전화가 걸려오면 받으세요 — J"</p>
+        <button onclick="game.waitPhone()">전화기 대기 (30초)</button>
+      `);
+      break;
+    case 'portraits':
+      openModal('🖼️ 초상화 3점', `
+        <p>순서를 배치하세요: [좌측] [중앙] [우측]</p>
+        <div class="puzzle-input">
+          <button onclick="game.setPortrait(0,'cat')">B:고양이</button>
+          <button onclick="game.setPortrait(0,'man')">A:남자</button>
+          <button onclick="game.setPortrait(0,'woman')">C:여자</button>
+        </div>
+        <div class="puzzle-input">
+          <button onclick="game.setPortrait(1,'cat')">B:고양이</button>
+          <button onclick="game.setPortrait(1,'man')">A:남자</button>
+          <button onclick="game.setPortrait(1,'woman')">C:여자</button>
+        </div>
+        <div class="puzzle-input">
+          <button onclick="game.setPortrait(2,'cat')">B:고양이</button>
+          <button onclick="game.setPortrait(2,'man')">A:남자</button>
+          <button onclick="game.setPortrait(2,'woman')">C:여자</button>
+        </div>
+        <p id="portrait-result"></p>
+        <button onclick="game.checkPortraits()">순서 확인</button>
+      `);
+      break;
+    case 'oakdoor':
+      if (game.flags.doorUnlocked) {
+        showSystem('문이 이미 열려 있습니다.');
+        return;
+      }
+      openModal('🚪 잠긴 나무문', `
+        <p>3중 보안 시스템.</p>
+        <div class="puzzle-input">
+          <input type="text" id="door-code" placeholder="6자리 코드" maxlength="6" style="width:120px;padding:8px;background:#000;color:#00ffcc;border:1px solid #00bcd4;font-family:monospace;font-size:16px;text-align:center;">
+          <button onclick="game.tryDoor()">입력</button>
+        </div>
+        <p id="door-msg"></p>
+      `);
+      break;
+    case 'stairs':
+      showSystem('계단 아래 서랍장. 유리 돔 안 건초 표본.');
+      break;
+    case 'chandelier':
+      showSystem('샹들리에가 흔들립니다. 먼지와 거미줄이 보입니다.');
+      break;
+    case 'glassdome':
+      showSystem('유리 돔 안 오래된 건초 표본. 악취가 납니다.');
+      break;
+  }
+}
+
+game.reverseClock = function() {
+  game.flags.clockReversed = true;
+  addInventory('crescent_key', '🌙', '초승달 열쇠');
+  addInventory('clock_paper', '📜', '시계 종이 조각 (11)');
+  showSystem('서랍이 열렸습니다. CRESCENT KEY + 시계 종이 조각 획득.');
+  showOverlay('<span class="speaker">M.JUN</span> "시간을 거슬렀다. 좋아. 그게 이 방의 첫 번째 문을 여는 방법이다. 11은 숫자 중의 숫자다. 기억해둬라."', 5000);
+  setTimeout(closeModal, 2000);
+};
+game.cleanMirror = function() {
+  game.flags.mirrorCleaned = true;
+  showSystem('거울이 깨끗해집니다. 혈서 숫자: 12 03 17');
+  showOverlay('<span class="speaker">M.JUN</span> "12월 3일, 1917년. 그 날 우리 집에서 무슨 일이 있었는지... 어머니가 거울에 새긴 그 숫자 — 그것은 생일도, 기념일도 아니다. 그 날 내가 태어난 방 번호다."', 6000);
+};
+game.waitPhone = function() {
+  showSystem('전화기가 울립니다... 따르릉... 따르릉...');
+  setTimeout(() => {
+    showSystem('[남자 목소리] "문을 열어라..."');
+    setTimeout(() => {
+      showSystem('[여자 목소리] "...문을 열어라..."');
+      setTimeout(() => {
+        showSystem('[아이 목소리] "...열어라."');
+        game.flags.phoneAnswered = true;
+        addInventory('locket', '📿', '은색 로켓');
+        showSystem('전화기 하단 서랍이 열렸습니다. SILVER LOCKET + 사진 획득.');
+        showOverlay('<span class="speaker">M.JUN</span> "그 전화기는 어머니가 가장 아끼던 것이었다. 그날... 그 전화기로 누군가가 걸려왔다. 낯선 목소리였다. 그 목소리가... 나를 이 방에 가둔 것이다."', 6000);
+        setTimeout(closeModal, 2000);
+      }, 1500);
+    }, 1500);
+  }, 1500);
+};
+game.setPortrait = function(pos, who) {
+  if (!game.flags.portraitOrder) game.flags.portraitOrder = [];
+  game.flags.portraitOrder[pos] = who;
+  const names = { cat: 'B:고양이', man: 'A:남자', woman: 'C:여자' };
+  const el = document.getElementById('portrait-result');
+  if (el) el.textContent = `순서: ${game.flags.portraitOrder.map(v => names[v] || '?').join(' → ')}`;
+};
+game.checkPortraits = function() {
+  const correct = ['cat', 'man', 'woman'];
+  if (JSON.stringify(game.flags.portraitOrder) === JSON.stringify(correct)) {
+    showSystem('초상화 뒤 벽이 움직입니다. 금고가 나타났습니다.');
+    addInventory('scroll_120317', '📜', '최종 코드 120317');
+    showOverlay('<span class="speaker">M.JUN</span> "1917년 12월 3일. 그 날 이 집에서 무슨 일이 있었는지... 아버지는 알고 있었다. 고양이도 보았다. 어머니는... 막으려 했다. 나는 그 날 이 다락방에 숨어 있었다. 모든 것을 들었지만, 아무것도 할 수 없었다."', 6000);
+    setTimeout(closeModal, 2000);
+  } else {
+    showSystem('틀린 순서입니다. 다시 시도하세요.');
+  }
+};
+game.tryDoor = function() {
+  const code = document.getElementById('door-code').value;
+  const msg = document.getElementById('door-msg');
+  if (code === '120317' && game.flags.clockReversed && game.flags.mirrorCleaned && game.flags.phoneAnswered) {
+    if (msg) msg.innerHTML = '<span style="color:#00ffcc;">문이 열립니다...</span>';
+    game.flags.doorUnlocked = true;
+    setTimeout(() => {
+      showOverlay('<span class="speaker">M.JUN</span> "마지막 방이다. 이 방은... 내 어린 시절 방이다. 1917년 12월 3일. 나는 이 다락방에 숨어 있었다. 아버지의 목소리. 어머니의 목소리. 그리고... 고양이의 울음소리. 그 날 이후로 나는 도망쳤다. 해적으로 위장하고, 지도를 그리고, 장난감 가게에서 웃음을 팔았다. 하지만 결국 돌아왔다. 이 방으로. 네가 이 모든 방을 통과했다면 — 네가 나의 이야기를 들었다면 — 나의 진정한 수집품은 너무나도 간단하다. 용기. 두려움을 마주하는 용기. 네가 가지고 가라. 내 방들을 통과한 그 용기를."', 10000);
+      setTimeout(() => {
+        showSystem('THE CURATOR\'S TRIAL — ALL ROOMS COMPLETE.', 5000);
+        setTimeout(() => showSystem('진실의 방으로 진입합니다...'), 3000);
+      }, 8000);
+    }, 1500);
+    setTimeout(closeModal, 3000);
+  } else {
+    if (msg) msg.innerHTML = '<span style="color:#ff4444;">3중 보안이 완전히 해제되지 않았습니다.</span>';
+  }
+};
+
+// ==============================
+// 초기화
+// ==============================
+function init() {
+  renderInventory();
+  updateNav();
+  showSystem('Room 1 / The Architect\'s Trial. 목표: 생체인식 보안문 해제.', 3000);
+  setTimeout(() => {
+    showOverlay('<span class="speaker">M.JUN</span> "첫 번째 시험이다. 이 방은... 내가 과학자였던 시절이다. 벽의 네 기호를 풀어라. 그게 첫 번째 열쇠다."', 6000);
+  }, 1500);
+}
+
+init();
+</script>
+</body>
+</html>
